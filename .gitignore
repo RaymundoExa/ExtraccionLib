@@ -1,0 +1,11 @@
+# Entorno Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Poppler local (binarios; usar poppler.zip o instalación del sistema)
+poppler/
+
+# PDF de prueba demasiado grande para GitHub (>100 MB límite por archivo)
+GuiaEBC_Marzo2026.pdf

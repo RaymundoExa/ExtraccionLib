@@ -12,6 +12,14 @@ import pandas as pd
 import re
 from typing import List, Dict, Tuple
 import os
+import sys
+from openpyxl import load_workbook
+
+
+def texto_consola(valor):
+    encoding = sys.stdout.encoding or "utf-8"
+    return str(valor).encode(encoding, errors="replace").decode(encoding, errors="replace")
+
 
 class PDFExtractor:
     def __init__(self, tesseract_path=None):
@@ -270,7 +278,7 @@ class PDFExtractor:
             pagina_fin: Última página a procesar (None = todas)
             poppler_path: Ruta a poppler (necesario en Windows)
         """
-        print(f"Procesando PDF: {archivo_pdf}")
+        print(f"Procesando PDF: {texto_consola(archivo_pdf)}")
         print(f"Convirtiendo páginas a imágenes...")
         
         # Convertir PDF a imágenes con mayor DPI
@@ -347,6 +355,20 @@ class PDFExtractor:
         
         # Exportar a Excel
         df.to_excel(archivo_salida, sheet_name='Versiones', index=False)
+
+        # Evitar que Excel intente leer valores OCR que empiezan con "=" como formulas.
+        # Si quedan como formulas invalidas, Excel muestra "contenido reparado" al abrir.
+        wb = load_workbook(archivo_salida)
+        ws = wb['Versiones']
+        formulas_corregidas = 0
+        for row in ws.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str) and cell.value.startswith('='):
+                    cell.data_type = 's'
+                    formulas_corregidas += 1
+        if formulas_corregidas:
+            wb.save(archivo_salida)
+
         print(f"\n✓ Datos exportados a: {archivo_salida}")
         print(f"  Total de filas: {len(df)}")
 
@@ -360,8 +382,16 @@ def main():
     print("="*80)
     
     # Configuración
-    archivo_pdf = "GuiaEBC_Marzo2026.pdf"
+    candidatos_pdf = [
+        archivo for archivo in os.listdir(".")
+        if archivo.lower().endswith(".pdf") and "ebc" in archivo.lower()
+    ]
+    if not candidatos_pdf:
+        raise FileNotFoundError("No se encontro ningun PDF EBC en esta carpeta")
+
+    archivo_pdf = max(candidatos_pdf, key=os.path.getmtime)
     archivo_excel_salida = "GuiaEBC_Extraida.xlsx"
+    print(f"PDF detectado: {texto_consola(archivo_pdf)}")
     
     # IMPORTANTE: En Windows necesitas instalar poppler
     # Descarga: https://github.com/oschwartz10612/poppler-windows/releases/
